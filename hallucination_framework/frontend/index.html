@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IDP Hallucination Framework</title>
+  <link rel="stylesheet" href="/frontend/style.css" />
+</head>
+<body>
+  <div class="layout">
+
+    <!-- ── Sidebar ─────────────────────────────────────────────── -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="logo-icon">⚡</div>
+        <div>
+          <div class="logo-title">IDP Shield</div>
+          <div class="logo-sub">Hallucination Framework v2.0</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button class="nav-btn active" data-tab="dashboard">
+          <span class="nav-icon">◉</span> Dashboard
+        </button>
+        <button class="nav-btn" data-tab="extract">
+          <span class="nav-icon">◈</span> Extract Documents
+        </button>
+        <button class="nav-btn" data-tab="audit">
+          <span class="nav-icon">◎</span> Audit Trail
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div id="system-dot" class="status-dot dot-unknown"></div>
+        <span id="system-label">Checking…</span>
+      </div>
+    </aside>
+
+    <!-- ── Main content ─────────────────────────────────────────── -->
+    <main class="main">
+
+      <!-- Dashboard -->
+      <section id="tab-dashboard" class="tab active">
+        <h2 class="page-title">Dashboard</h2>
+
+        <div class="cards-row">
+          <div class="card">
+            <div class="card-label">API Status</div>
+            <div id="dash-api-status" class="card-value">—</div>
+          </div>
+          <div class="card">
+            <div class="card-label">Ollama</div>
+            <div id="dash-ollama" class="card-value">—</div>
+          </div>
+          <div class="card">
+            <div class="card-label">Active Model</div>
+            <div id="dash-model" class="card-value">—</div>
+          </div>
+          <div class="card">
+            <div class="card-label">Available Models</div>
+            <div id="dash-models" class="card-value">—</div>
+          </div>
+        </div>
+
+        <div class="card mt-16">
+          <div class="card-label mb-8">Routing Thresholds</div>
+          <div class="thresholds-grid">
+            <div class="threshold-item">
+              <span class="badge badge-approve">AUTO APPROVE</span>
+              <span class="threshold-val">score ≥ 0.85</span>
+            </div>
+            <div class="threshold-item">
+              <span class="badge badge-review">HUMAN REVIEW</span>
+              <span class="threshold-val">score ≥ 0.60</span>
+            </div>
+            <div class="threshold-item">
+              <span class="badge badge-reject">REJECT</span>
+              <span class="threshold-val">score &lt; 0.60</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mt-16">
+          <div class="card-label mb-8">Score Fusion Weights</div>
+          <div class="weights-grid">
+            <div class="weight-row">
+              <span>Cross-Model</span>
+              <div class="weight-bar-wrap">
+                <div class="weight-bar" id="weight-bar-cross" style="width:35%"></div>
+              </div>
+              <span id="weight-pct-cross">35%</span>
+            </div>
+            <div class="weight-row">
+              <span>OCR Agreement</span>
+              <div class="weight-bar-wrap">
+                <div class="weight-bar" id="weight-bar-ocr" style="width:40%"></div>
+              </div>
+              <span id="weight-pct-ocr">40%</span>
+            </div>
+            <div class="weight-row">
+              <span>Token Confidence</span>
+              <div class="weight-bar-wrap">
+                <div class="weight-bar" id="weight-bar-token" style="width:25%"></div>
+              </div>
+              <span id="weight-pct-token">25%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Weight Evaluation -->
+        <div class="card mt-16">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <div class="card-label" style="margin:0">Weight Evaluation</div>
+            <button class="btn btn-secondary" id="eval-run-btn"
+              onclick="handleRunEvaluation()"
+              style="font-size:12px;padding:6px 14px">RUN WEIGHT EVALUATION</button>
+          </div>
+
+          <div id="eval-spinner" class="spinner-wrap hidden" style="padding:12px 0">
+            <div class="spinner"></div>
+            <span>Evaluating methods…</span>
+          </div>
+
+          <div id="eval-mismatch-warn" class="alert alert-error hidden"
+            style="margin:8px 0;font-size:12px;padding:8px 12px">
+            &#9888; WEIGHT MISMATCH &mdash; suggested weights differ from current by &gt;5%; consider updating.
+          </div>
+
+          <div id="eval-results" class="hidden">
+            <div class="table-wrap" style="margin-bottom:12px">
+              <table class="scores-table" style="font-size:12px">
+                <thead>
+                  <tr>
+                    <th style="min-width:110px">METHOD</th>
+                    <th>SEP.POWER</th>
+                    <th>CATCH RATE</th>
+                    <th>FALSE POS</th>
+                    <th>SUGGESTED</th>
+                    <th>VS CURRENT</th>
+                  </tr>
+                </thead>
+                <tbody id="eval-table-body"></tbody>
+              </table>
+            </div>
+
+            <div id="eval-composite-row"
+              style="display:flex;gap:18px;flex-wrap:wrap;font-size:12px;
+                     color:var(--text-muted);margin-bottom:12px;padding:8px 10px;
+                     background:var(--surface);border-radius:6px;
+                     border:1px solid var(--border)">
+            </div>
+
+            <button class="btn btn-primary" id="eval-apply-btn"
+              style="font-size:12px;padding:8px 20px;letter-spacing:0.05em">
+              APPLY SUGGESTED WEIGHTS
+            </button>
+          </div>
+        </div>
+
+        <button class="btn btn-secondary mt-16" onclick="loadHealth()">Refresh Status</button>
+      </section>
+
+      <!-- Extract Documents (merged: single + batch + streaming) -->
+      <section id="tab-extract" class="tab">
+        <h2 class="page-title">Extract Documents</h2>
+
+        <!-- ── PHASE A: Upload ─────────────────────────────────── -->
+        <div id="extract-phase-upload">
+          <div class="card">
+            <div id="extract-docs-drop-zone" class="drop-zone drop-zone-large">
+              <div style="font-size:36px;margin-bottom:12px">📂</div>
+              <div class="extract-drop-title">DROP DOCUMENTS HERE</div>
+              <div style="font-size:12px;color:var(--text-muted)">or click to browse &mdash; PDF, PNG, JPG &mdash; No limit on number of files</div>
+              <input type="file" id="extract-docs-file-input" multiple accept=".pdf,.png,.jpg,.jpeg" style="display:none" />
+            </div>
+
+            <div id="extract-docs-files-section" class="hidden" style="margin-top:16px">
+              <div id="extract-docs-file-cards"></div>
+              <div style="display:flex;gap:10px;margin-top:12px">
+                <button class="btn btn-ghost" id="extract-docs-add-more-btn"
+                  style="font-size:12px;padding:6px 14px;border-style:dashed">+ ADD MORE FILES</button>
+                <button class="btn btn-ghost" id="extract-docs-clear-btn"
+                  style="font-size:12px;padding:6px 14px;color:var(--reject)">CLEAR ALL</button>
+              </div>
+            </div>
+
+            <button class="btn btn-primary" id="extract-docs-run-btn"
+              onclick="handleExtractDocs()" disabled
+              style="margin-top:16px;width:100%;padding:14px;font-size:15px;font-weight:700;letter-spacing:0.08em">
+              RUN EXTRACTION &rarr;
+            </button>
+          </div>
+
+          <div id="extract-docs-error" class="alert alert-error hidden"></div>
+        </div>
+
+        <!-- ── PHASE B / C: Processing + Streaming Results ───── -->
+        <div id="extract-phase-results" class="hidden">
+
+          <!-- Summary bar -->
+          <div class="cards-row" style="margin-bottom:20px">
+            <div class="card">
+              <div class="card-label">TOTAL</div>
+              <div class="card-value" id="sum-total">0</div>
+            </div>
+            <div class="card">
+              <div class="card-label">&#10003; APPROVED</div>
+              <div class="card-value" id="sum-approved" style="color:var(--approve)">0</div>
+            </div>
+            <div class="card">
+              <div class="card-label">&#9888; REVIEW</div>
+              <div class="card-value" id="sum-review" style="color:var(--review)">0</div>
+            </div>
+            <div class="card">
+              <div class="card-label">&#10007; REJECTED</div>
+              <div class="card-value" id="sum-rejected" style="color:var(--reject)">0</div>
+            </div>
+          </div>
+
+          <!-- Live processing queue -->
+          <div id="extract-processing-queue"></div>
+
+          <!-- Results stream in here -->
+          <div id="extract-results-container"></div>
+
+          <!-- Phase C: all done -->
+          <div id="extract-phase-complete" class="hidden" style="text-align:center;padding:32px 0 16px">
+            <button class="btn btn-primary" onclick="resetExtractDocs()"
+              style="padding:14px 36px;font-size:15px;font-weight:700;letter-spacing:0.06em">
+              EXTRACT MORE DOCUMENTS &rarr;
+            </button>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- Audit Trail -->
+      <section id="tab-audit" class="tab">
+        <h2 class="page-title">Audit Trail</h2>
+
+        <!-- Recent extractions list -->
+        <div id="audit-recent-section" class="hidden" style="margin-bottom:20px">
+          <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-muted);margin-bottom:10px">RECENT EXTRACTIONS</div>
+          <div id="audit-recent-list" style="display:flex;flex-direction:column;gap:8px"></div>
+        </div>
+
+        <!-- Manual doc_id search -->
+        <div class="card">
+          <div class="form-row">
+            <div class="form-group" style="flex:1; margin-bottom:0">
+              <label for="audit-doc-id">Document ID</label>
+              <input type="text" id="audit-doc-id" placeholder="e.g. doc-001" />
+            </div>
+            <div style="align-self:flex-end; padding-bottom:0">
+              <button class="btn btn-primary" onclick="handleAudit()">Fetch Audit</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="audit-spinner" class="spinner-wrap hidden">
+          <div class="spinner"></div>
+          <span>Fetching audit trail…</span>
+        </div>
+
+        <div id="audit-error" class="alert alert-error hidden"></div>
+
+        <div id="audit-results" class="hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0 12px;flex-wrap:wrap;gap:8px">
+            <div id="audit-doc-id-display" style="font-size:13px"></div>
+            <button class="btn btn-ghost" id="audit-export-btn"
+              style="font-size:12px;padding:6px 14px">EXPORT AUDIT JSON</button>
+          </div>
+          <div id="audit-timeline"></div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script src="/frontend/app.js"></script>
+</body>
+</html>
